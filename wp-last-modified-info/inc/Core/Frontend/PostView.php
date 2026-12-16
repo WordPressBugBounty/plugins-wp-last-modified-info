@@ -129,7 +129,20 @@ class PostView
 			return $content;
 		}
 
+		// Feeds: the main feed matched none of the archive choices, so every item
+		// started with the info (category feeds did not, as category archives are
+		// excluded by default). Feed readers show their own dates.
+		if ( is_feed() && ! $this->do_filter( 'show_info_in_feed', false, $post_id ) ) {
+			return $content;
+		}
+
 		if ( ! in_the_loop() && $this->do_filter( 'disable_post_loop', true ) ) {
+			return $content;
+		}
+
+		// WordPress builds an automatic excerpt by running the_content, so the info
+		// would become the start of every excerpt (archives, embeds, search).
+		if ( doing_filter( 'get_the_excerpt' ) ) {
 			return $content;
 		}
 
@@ -161,7 +174,9 @@ class PostView
 			return;
 		}
 
-		$post = get_post();
+		// The post of this page: by the footer, a theme or widget loop that did not
+		// reset the global post may have left another one there.
+		$post = get_post( get_queried_object_id() );
 		if ( ! $post instanceof \WP_Post ) {
 			return;
 		}
@@ -170,7 +185,7 @@ class PostView
 			return;
 		}
 
-		$selectors = trim( (string) $this->get_data( 'lmt_css_selectors' ) );
+		$selectors = trim( (string) $this->get_data( 'lmt_css_selectors', 'ul li.meta-date' ) );
 		if ( '' === $selectors || ! $this->can_display( $post->ID ) ) {
 			return;
 		}
@@ -319,7 +334,7 @@ class PostView
 	 * @param int    $post_id
 	 * @param string $timestamp
 	 * @param int    $author_id
-	 * @param string $schema    Optional schema mode; defaults to the "JSON-LD Schema Markup Mode" setting.
+	 * @param string $schema    Optional schema mode; defaults to the "Schema Markup Mode" setting.
 	 * @return string
 	 */
 	protected function generate( $html, $post_id, $timestamp, $author_id, $schema = null ) {
@@ -331,7 +346,8 @@ class PostView
 
 		// Inline (microdata) schema: wrap the date in <time itemprop="dateModified">.
 		if ( 'inline' === $schema && ! $this->is_archive() ) {
-			$datetime  = get_post_modified_time( 'Y-m-d\TH:i:sP', false, $post_id );
+			// GMT: before WordPress 5.3 the local time was printed with "+00:00".
+			$datetime  = get_post_modified_time( 'Y-m-d\TH:i:sP', true, $post_id );
 			$timestamp = sprintf(
 				'<time itemprop="dateModified" datetime="%1$s">%2$s</time>',
 				esc_attr( $datetime ),
@@ -363,9 +379,11 @@ class PostView
 			'%post_original_author%' => $original_author,
 			'%author_name%'          => $author_name,
 			'%post_author%'          => $author_name,
-			// The default template links the name with %author_url%; a user without
-			// a website would get href="", so fall back to the author's archive.
-			'%author_url%'           => '' !== $author_url ? $author_url : $author_posts,
+			// The default template links the name with %author_url%: without a
+			// website, use the archive of a user who has published posts (it is
+			// public anyway), else the post itself, so an editor's login name
+			// (part of the archive address) is not revealed.
+			'%author_url%'           => '' !== $author_url ? $author_url : ( $this->has_public_posts( $author_id ) ? $author_posts : $permalink ),
 			'%author_website%'       => $author_url,
 			'%author_email%'         => $author_email,
 			'%author_archive%'       => $author_posts,

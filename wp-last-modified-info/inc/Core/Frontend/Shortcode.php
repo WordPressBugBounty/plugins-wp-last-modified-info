@@ -66,13 +66,19 @@ class Shortcode extends PostView
 
 		// Any author can type this shortcode, so `id` must not reveal a post the
 		// visitor cannot read (a private post or someone else's draft).
-		if ( $_post->ID !== $post->ID && ! is_post_publicly_viewable( $_post ) && ! current_user_can( 'read_post', $_post->ID ) ) {
+		if ( $_post->ID !== $post->ID && ! $this->is_public_post( $_post ) && ! current_user_can( 'read_post', $_post->ID ) ) {
 			return '';
 		}
 
 		// Resolve the author from the post being displayed (which may differ from the
 		// current post when the `id` attribute is used).
+		// author_id may name only a user whose details are public anyway (who has
+		// published posts), unless the post's author may see all users: an author
+		// could otherwise show any user's name and login-based archive address.
 		$author_id = absint( $atts['author_id'] );
+		if ( $author_id && ! $this->has_public_posts( $author_id ) && ! user_can( (int) $_post->post_author, 'list_users' ) ) {
+			$author_id = 0;
+		}
 		if ( ! $author_id ) {
 			$author_id = $this->get_author_id( $_post->ID, 'show_author_cb', 'lmt_show_author_list' );
 		}
@@ -163,5 +169,22 @@ class Shortcode extends PostView
 		$format = $this->validate_date_format( (string) $atts['format'], $default_format );
 
 		return esc_html( date_i18n( $format, (int) $option ) );
+	}
+
+	/**
+	 * Whether anyone may read a post: published and of a public post type.
+	 *
+	 * is_post_publicly_viewable() needs WordPress 5.7; the plugin supports 4.7.
+	 *
+	 * @since 1.9.8
+	 * @param \WP_Post $post Post.
+	 * @return bool
+	 */
+	private function is_public_post( $post ) {
+		if ( function_exists( 'is_post_publicly_viewable' ) ) {
+			return is_post_publicly_viewable( $post );
+		}
+
+		return 'publish' === get_post_status( $post ) && is_post_type_viewable( get_post_type( $post ) );
 	}
 }

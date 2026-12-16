@@ -59,11 +59,16 @@ class Notification
 			return;
 		}
 
-		// Skip if both sides are drafts and draft notifications are disabled.
-		if ( ! $this->is_enabled( 'enable_draft_noti_cb' )
-			&& 'draft' === $post_before->post_status
-			&& 'draft' === $post_after->post_status
-		) {
+		// Moving a post to or from the trash is not an edit (WordPress also changes
+		// its slug, which would show up as a "Link" change).
+		if ( 'trash' === $post_before->post_status || 'trash' === $post_after->post_status ) {
+			return;
+		}
+
+		// Draft changes, including publishing a draft for the first time (that is
+		// not an update of a published post), are sent only when draft
+		// notifications are on.
+		if ( ! $this->is_enabled( 'enable_draft_noti_cb' ) && 'draft' === $post_before->post_status ) {
 			return;
 		}
 
@@ -112,7 +117,9 @@ class Notification
 		// Collect recipients.
 		$recipients = array_filter( array_map( 'trim', explode( ',', (string) $this->get_data( 'lmt_email_recipient', get_bloginfo( 'admin_email' ) ) ) ) );
 		if ( $this->is_enabled( 'enable_author_noti_cb' ) ) {
-			$author_email = get_the_author_meta( 'email', $post_before->post_author );
+			// The author after the change: when a post is given to someone else, the
+			// previous author must not receive its new content.
+			$author_email = get_the_author_meta( 'email', $post_after->post_author );
 			if ( $author_email && ! in_array( $author_email, $recipients, true ) ) {
 				$recipients[] = $author_email;
 			}
@@ -214,6 +221,7 @@ class Notification
 				'%admin_email%'    => sanitize_email( get_bloginfo( 'admin_email' ) ),
 				'%post_diff%'      => nl2br( $diff_html ),
 				'%post_title%'     => esc_html( $post->post_title ),
+				'%site_name%'      => esc_html( get_bloginfo( 'name' ) ),
 				'%author_name%'    => esc_html( $this->author_name( $post->post_author ) ),
 				'%modified_author_name%' => esc_html( $this->author_name( $modifier_id ) ),
 			] );
