@@ -25,7 +25,13 @@ class Deactivate
 	 */
 	public static function deactivate( $network_wide = false ) {
 		if ( is_multisite() && $network_wide ) {
-			foreach ( get_sites( [ 'fields' => 'ids', 'number' => 0 ] ) as $site_id ) {
+			$site_ids = get_sites(
+				[
+					'fields' => 'ids',
+					'number' => 0,
+				]
+			);
+			foreach ( $site_ids as $site_id ) {
 				switch_to_blog( $site_id );
 				self::clean_site();
 				restore_current_blog();
@@ -50,8 +56,8 @@ class Deactivate
 		delete_option( 'wplmi_plugin_dismissed_time' );
 		delete_option( 'wplmi_plugin_dismissed_time_donate' );
 
-		// Stop the weekly plugin-info fetch and its background queue.
-		wp_clear_scheduled_hook( 'wplmi/fetch_plugin_data' );
+		// Stop the plugin-info fetches (and the background queue used until 1.9.8).
+		\Wplmi\Core\Backend\PluginsData::clear_events();
 		wp_clear_scheduled_hook( 'wp_' . \Wplmi\Core\Backend\PluginsData::queue_action( get_current_blog_id() ) . '_cron' );
 	}
 }
