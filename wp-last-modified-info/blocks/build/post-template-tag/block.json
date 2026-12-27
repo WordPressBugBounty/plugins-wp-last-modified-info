@@ -18,5 +18,10 @@
     "html": false,
     "customClassName": false
   },
+  "usesContext": [
+    "postId",
+    "postType",
+    "queryId"
+  ],
   "editorScript": "file:index.js"
 }

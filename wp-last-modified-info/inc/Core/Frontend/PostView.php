@@ -338,7 +338,9 @@ class PostView
 	 * @return string
 	 */
 	protected function generate( $html, $post_id, $timestamp, $author_id, $schema = null ) {
-		$html = htmlspecialchars_decode( wp_unslash( $html ) );
+		// No wp_unslash(): settings, shortcode and block values carry no added slashes,
+		// so it only removed backslashes the template really contains.
+		$html = htmlspecialchars_decode( (string) $html );
 
 		if ( null === $schema ) {
 			$schema = $this->get_data( 'lmt_enable_jsonld_markup_cb', 'disable' );
@@ -365,7 +367,9 @@ class PostView
 		$author_name   = esc_html( get_the_author_meta( 'display_name', $author_id ) );
 		$author_url    = esc_url( get_the_author_meta( 'url', $author_id ) );
 		$author_email  = esc_html( sanitize_email( get_the_author_meta( 'user_email', $author_id ) ) );
-		$author_posts  = esc_url( get_author_posts_url( $author_id ) );
+		// The archive address contains the user's login-based nicename: only for
+		// users with published posts (whose archive is public anyway).
+		$author_posts  = $this->has_public_posts( $author_id ) ? esc_url( get_author_posts_url( $author_id ) ) : '';
 
 		// Post data
 		$date_format = $this->do_filter( 'post_published_date_format', get_option( 'date_format' ), $post_id );
@@ -383,11 +387,12 @@ class PostView
 			// website, use the archive of a user who has published posts (it is
 			// public anyway), else the post itself, so an editor's login name
 			// (part of the archive address) is not revealed.
-			'%author_url%'           => '' !== $author_url ? $author_url : ( $this->has_public_posts( $author_id ) ? $author_posts : $permalink ),
+			'%author_url%'           => '' !== $author_url ? $author_url : ( '' !== $author_posts ? $author_posts : $permalink ),
 			'%author_website%'       => $author_url,
 			'%author_email%'         => $author_email,
-			'%author_archive%'       => $author_posts,
-			'%author_posts_url%'     => $author_posts,
+			// Without published posts: the post itself, as %author_url% does.
+			'%author_archive%'       => '' !== $author_posts ? $author_posts : $permalink,
+			'%author_posts_url%'     => '' !== $author_posts ? $author_posts : $permalink,
 			'%post_published%'       => $published,
 			'%published_date%'       => $published,
 			'%post_link%'            => $permalink,
@@ -469,6 +474,8 @@ class PostView
 	 * @return bool
 	 */
 	private function is_archive() {
-		return is_archive() || is_tax() || is_home() || is_front_page() || is_search() || is_404();
+		// A static front page is a single page (is_front_page() is true for it too),
+		// so it keeps its <time itemprop="dateModified"> markup.
+		return is_archive() || is_tax() || is_home() || ( is_front_page() && ! is_singular() ) || is_search() || is_404();
 	}
 }

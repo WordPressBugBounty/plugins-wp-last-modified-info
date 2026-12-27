@@ -100,6 +100,30 @@ trait HelperFunctions
 	}
 
 	/**
+	 * Post types whose posts can be locked: managed types (manages_post_type()),
+	 * which include private types with an admin screen and WooCommerce
+	 * variations, but not WordPress's own types other than posts and pages
+	 * (media, patterns, navigation menus, templates).
+	 *
+	 * @since 1.9.10
+	 * @return string[]
+	 */
+	protected function lockable_post_types() {
+		$types = [];
+		foreach ( get_post_types( [], 'objects' ) as $name => $object ) {
+			if ( ! empty( $object->_builtin ) && ! in_array( $name, [ 'post', 'page' ], true ) ) {
+				continue;
+			}
+
+			if ( $this->manages_post_type( $name ) ) {
+				$types[] = $name;
+			}
+		}
+
+		return $types;
+	}
+
+	/**
 	 * Whether a user has published posts, so their author archive is public anyway.
 	 *
 	 * @since 1.9.8
@@ -202,6 +226,34 @@ trait HelperFunctions
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the request shows the site to a visitor: any request outside
+	 * wp-admin, and an admin-ajax.php request sent from a site page (themes load
+	 * more posts that way). An AJAX request from an admin screen (quick edit
+	 * redraws the list's Date column) or without a referer is not.
+	 *
+	 * @since 1.9.10
+	 * @return bool
+	 */
+	protected function is_frontend_request() {
+		if ( ! \is_admin() ) {
+			return true;
+		}
+
+		if ( ! wp_doing_ajax() ) {
+			return false;
+		}
+
+		$referer = wp_parse_url( (string) wp_get_raw_referer() );
+		if ( empty( $referer['host'] ) ) {
+			return false;
+		}
+
+		$admin = wp_parse_url( admin_url() );
+
+		return ! ( ( $admin['host'] ?? '' ) === $referer['host'] && 0 === strpos( $referer['path'] ?? '', $admin['path'] ?? '/wp-admin/' ) );
 	}
 
 	/**

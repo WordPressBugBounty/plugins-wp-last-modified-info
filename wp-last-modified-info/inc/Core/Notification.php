@@ -38,7 +38,7 @@ class Notification
 	 * @param \WP_Post $post_before Post object before the update.
 	 * @return void
 	 */
-	public function email( $post_id, $post_after, $post_before ) {
+	public function email( $post_id, $post_after = null, $post_before = null ) {
 		// Early bailouts for common edge cases.
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return;
@@ -136,7 +136,11 @@ class Notification
 		$body    = $this->generate_html( (string) $this->get_data( 'lmt_email_message', $this->default_email_message() ), $post_id, $post_after, $text, 'body' );
 		$headers = $this->do_filter( 'email_headers', [ 'Content-Type: text/html; charset=UTF-8' ] );
 
-		wp_mail( $recipients, $subject, $body, $headers );
+		// One e-mail each: a single message showed every address in To:, so an
+		// author saw the site owner's and the other recipients' addresses.
+		foreach ( $recipients as $recipient ) {
+			wp_mail( $recipient, $subject, $body, $headers );
+		}
 	}
 
 	/**
@@ -189,7 +193,7 @@ class Notification
 	 * @return string
 	 */
 	private function generate_html( $text, $post_id, $post, $diff_html = '', $type = 'subject' ) {
-		$text = stripslashes( (string) $text );
+		$text = (string) $text; // Stored without added slashes: keep real backslashes.
 
 		// Decode the stored template *before* the placeholders are replaced, so that
 		// escaped values (like the content diff) are not turned back into live HTML.

@@ -3,7 +3,7 @@ Contributors: infosatech
 Tags: last modified, timestamp, modified time, post modified, sort by modified
 Requires at least: 4.7
 Tested up to: 7.2
-Stable tag: 1.9.9
+Stable tag: 1.9.10
 Requires PHP: 7.0
 Donate link: https://www.paypal.me/iamsayan/
 License: GPLv3
@@ -166,6 +166,41 @@ Please post the details in the [support forum](https://wordpress.org/support/plu
 
 If you like WP Last Modified Info, please take a moment to [give a 5-star rating](https://wordpress.org/support/plugin/wp-last-modified-info/reviews/?rate=5#new-post). It helps to keep development and support going strong. Thank you!
 
+= 1.9.10 =
+Release Date: December 27, 2026
+
+**Improvements**
+
+* Improved: The sidebar of the settings screen links to more plugins by the author, and all of it can be reached in small windows.
+* Improved: The **Documentation** box on the settings screen also links to the settings reference.
+* Improved: The **Preview** box on the settings screen stays in view while you scroll.
+* Improved: The **Save Changes** button on the settings screen has the same size as other WordPress buttons.
+* Improved: The **Help** tab of the settings screen answers more questions, and no longer lists the author's other plugins.
+* Improved: The items in the multi-select boxes on the settings screen, such as **Post Types**, have even spacing.
+
+**Bug fixes**
+
+* Fixed: The **Modified** row, with **Hide on Frontend** and **Lock Modified Date**, was missing from the block editor sidebar when the Gutenberg plugin is active, as on WordPress.com.
+* Fixed: A critical error ("Too few arguments to function … replace_date()") when a theme, such as The7, reads the post date with fewer details than WordPress does.
+* Fixed: A critical error when another plugin or theme runs a WordPress action, such as `save_post`, with fewer details than WordPress does (old importers and page builders often do).
+* Fixed: Backslashes were removed from **Custom CSS**, the date templates and the e-mail message, so CSS like `content: "\2014"` or icon font codes stopped working, and the next save removed them for good.
+* Fixed: WooCommerce replaced a modified date picked for an unlocked product in the product editor, **Quick Edit** or **Bulk Edit** with the current time.
+* Fixed: An order brought back an old modified date on unlocked WooCommerce products whose price or stock had changed through the REST API or a sync tool since their last edit; they now keep the date they had before the order.
+* Fixed: **Theme's Published Date** (**Convert to Modified Date** and **Hide from Search Engines**) did not apply to posts a theme loads with "Load more" or infinite scroll.
+* Fixed: `%author_archive%`, `%author_posts_url%` and the Elementor **Last Modified Author URL** tag linked the archive of users who never published a post, whose address contains their login name; they now link the post instead.
+* Fixed: **Email Notifications** sent one e-mail to all recipients, so each recipient (including the post author) saw the other addresses; each recipient now gets their own e-mail.
+* Fixed: The **Custom Author** lists loaded every user, which made the settings screen very slow on shops with many customer accounts; they now list users who can write posts.
+* Fixed: Apps and sync tools that send a whole post back through the REST API, including its old `modified` value, kept the modified date from ever changing.
+* Fixed: `[lmt-post-modified-info id="…"]` showed nothing where there is no current post, such as a footer widget on a 404 or an empty search page.
+* Fixed: **Inline Mode** schema left out the `dateModified` markup on a static front page.
+* Fixed: The **Modified Date Template** block showed nothing in the block editor and Site Editor; it now previews the post, also inside a **Query Loop**.
+* Fixed: The settings screen stayed empty when its address ended with an unexpected part such as `#tab=1`.
+* Fixed: On the settings screen, the WordPress admin menu scrolled out of view with the page when it was taller than the window.
+* Fixed: The tab bar of the settings screen moved up and down when you scrolled over it.
+* Fixed: **Lock Modified Date of New Posts**, **Check All** and **Un-Check All** skipped private post types that have an admin screen, and WooCommerce variations.
+* Fixed: A locked or picked modified date on a draft was replaced with the current time on every save.
+* Fixed: The **Updated:** date on the **Plugins** screen could be a day off, and showed January 1, 1970 on WordPress before 5.3 with a UTC offset time zone.
+
 = 1.9.9 =
 Release Date: December 19, 2026
 
@@ -323,6 +358,9 @@ Release Date: March 17, 2024
 * View the <a href="https://plugins.svn.wordpress.org/wp-last-modified-info/trunk/changelog.txt" target="_blank">Changelog</a> file.
 
 == Upgrade Notice ==
+
+= 1.9.10 =
+Brings back the Modified row in the block editor on sites with the Gutenberg plugin, fixes critical errors with some themes and plugins, and keeps backslashes in Custom CSS. Notification e-mails now go to each recipient separately, and the Custom Author lists show only users who can write posts.
 
 = 1.9.9 =
 Fixes "503 Service Unavailable" errors and "Update failed: -1" after updating plugins.

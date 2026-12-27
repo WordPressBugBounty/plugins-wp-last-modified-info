@@ -104,7 +104,7 @@ class MiscActions
 	 * @param int      $post_id  Post ID
 	 * @param \WP_Post $post     Post object
 	 */
-	public function save_post( $post_id, $post ) {
+	public function save_post( $post_id, $post = null ) {
 		if ( ! $post instanceof \WP_Post || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || 'auto-draft' === $post->post_status ) {
 			return;
 		}
@@ -146,7 +146,7 @@ class MiscActions
 	 * @param bool   $single    Whether one value is requested.
 	 * @return mixed
 	 */
-	public function custom_field_value( $value, $object_id, $meta_key, $single ) {
+	public function custom_field_value( $value, $object_id = 0, $meta_key = '', $single = false ) {
 		if ( 'wp_last_modified_info' !== $meta_key || null !== $value ) {
 			return $value;
 		}
@@ -197,16 +197,20 @@ class MiscActions
 	 *
 	 * @param string   $time     Post published time
 	 * @param string   $format   Post date format
-	 * @param int|\WP_Post $post Post ID or object
+	 * @param int|\WP_Post|null $post Post ID or object. Themes that run the filter
+	 *                                themselves may leave it (and the format) out.
 	 *
 	 * @return string
 	 */
-	public function replace_time( $time, $format, $post ) {
-		if ( ! $this->is_equal( 'replace_published_date', 'replace' ) || is_admin() ) {
+	public function replace_time( $time, $format = '', $post = null ) {
+		if ( ! $this->is_equal( 'replace_published_date', 'replace' ) || ! $this->is_frontend_request() ) {
             return $time;
 		}
 
-		return get_the_modified_time( $format, $post );
+		$modified = get_the_modified_time( $format, $post );
+
+		// No post to read (a theme called the filter outside the loop): keep the original.
+		return false === $modified ? $time : $modified;
 	}
 
 	/**
@@ -214,23 +218,27 @@ class MiscActions
 	 *
 	 * @param string   $date     Post published date
 	 * @param string   $format   Post date format
-	 * @param int|\WP_Post $post Post ID or object
+	 * @param int|\WP_Post|null $post Post ID or object. Themes that run the filter
+	 *                                themselves may leave it (and the format) out.
 	 *
 	 * @return string
 	 */
-	public function replace_date( $date, $format, $post ) {
-		if ( ! $this->is_equal( 'replace_published_date', 'replace' ) || is_admin() ) {
+	public function replace_date( $date, $format = '', $post = null ) {
+		if ( ! $this->is_equal( 'replace_published_date', 'replace' ) || ! $this->is_frontend_request() ) {
             return $date;
 		}
 
-		return get_the_modified_date( $format, $post );
+		$modified = get_the_modified_date( $format, $post );
+
+		// No post to read (a theme called the filter outside the loop): keep the original.
+		return false === $modified ? $date : $modified;
 	}
 
 	/**
 	 * Disable Date Time output completely.
 	 */
 	public function disable_date_time() {
-		if ( ! $this->is_equal( 'replace_published_date', 'remove' ) || is_admin() ) {
+		if ( ! $this->is_equal( 'replace_published_date', 'remove' ) || ! $this->is_frontend_request() ) {
             return;
 		}
 
@@ -298,7 +306,9 @@ class MiscActions
 
 		if ( ! empty( $css ) ) {
 			// Strip tags only: wp_kses_post() would turn the child combinator `>` into `&gt;` and break the CSS.
-			$css = wp_strip_all_tags( wp_unslash( $css ) );
+			// No wp_unslash(): the option is stored without slashes, and it removed the
+			// backslashes CSS needs (content: "\2014", icon fonts, escaped selectors).
+			$css = wp_strip_all_tags( $css );
 			echo '<style id="wplmi-inline-css">' . "\n" . $css . "\n" . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 	}

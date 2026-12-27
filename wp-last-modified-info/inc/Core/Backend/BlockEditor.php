@@ -53,7 +53,7 @@ class BlockEditor extends BaseController
 	 *
 	 * @return array $args Post type data
 	 */
-	public function post_type_args( $args, $post_type ) {
+	public function post_type_args( $args, $post_type = '' ) {
 		if ( ! $this->do_filter( 'enable_custom_fields_support', true, $post_type ) ) {
 			return $args;
 		}
@@ -159,7 +159,14 @@ class BlockEditor extends BaseController
 		$params = $request->get_params();
 
 		if ( isset( $params['modified'] ) && is_string( $params['modified'] ) ) {
-			$prepared_post->wplmi_modified_rest = sanitize_text_field( $params['modified'] );
+			// Clients that send the whole post back (wp.api, sync tools) include the
+			// `modified` they read: the same date is not a chosen one, or the date
+			// would never move again. The block editor sends it only when changed.
+			$modified = sanitize_text_field( $params['modified'] );
+			$dates    = rest_get_date_with_gmt( $modified );
+			if ( empty( $dates[0] ) || get_post_field( 'post_modified', $prepared_post->ID, 'raw' ) !== $dates[0] ) {
+				$prepared_post->wplmi_modified_rest = $modified;
+			}
 		}
 
 		if ( isset( $params['meta']['_lmt_disableupdate'] ) ) {
@@ -293,14 +300,19 @@ class BlockEditor extends BaseController
 	 * @since 1.9.8
 	 */
 	public function add_view_config_filters() {
-		if ( ! function_exists( 'wp_get_entity_view_config_hook_name' ) ) {
+		// The Gutenberg plugin brings the same API to WordPress versions without it.
+		if ( function_exists( 'wp_get_entity_view_config_hook_name' ) ) {
+			$hook_name = 'wp_get_entity_view_config_hook_name';
+		} elseif ( function_exists( 'gutenberg_get_entity_view_config_hook_name' ) ) {
+			$hook_name = 'gutenberg_get_entity_view_config_hook_name';
+		} else {
 			return;
 		}
 
 		foreach ( $this->entity_field_post_types() as $post_type ) {
 			// Priority 1: before core (5) and other plugins (10), which then
 			// change the layout this callback gives them.
-			add_filter( wp_get_entity_view_config_hook_name( 'postType', $post_type ), [ $this, 'view_config' ], 1 );
+			add_filter( $hook_name( 'postType', $post_type ), [ $this, 'view_config' ], 1 );
 		}
 	}
 
@@ -311,16 +323,23 @@ class BlockEditor extends BaseController
 	 * so the default list of rows is given again with the field after `date`.
 	 * This runs first, while the configuration still is the default one.
 	 *
+	 * With the Gutenberg plugin active, the editor reads the configuration that
+	 * Gutenberg builds (Gutenberg_View_Config_Data, from its own default form)
+	 * instead of the core one, so each gets its own default form.
+	 *
 	 * @since 1.9.8
-	 * @param \WP_View_Config_Data $data The view configuration of the post type.
-	 * @return \WP_View_Config_Data
+	 * @param \WP_View_Config_Data|\Gutenberg_View_Config_Data $data The view configuration of the post type.
+	 * @return \WP_View_Config_Data|\Gutenberg_View_Config_Data
 	 */
 	public function view_config( $data ) {
-		if ( ! $data instanceof \WP_View_Config_Data || ! function_exists( '_wp_get_default_posttype_form' ) ) {
+		if ( $data instanceof \WP_View_Config_Data && function_exists( '_wp_get_default_posttype_form' ) ) {
+			$form = _wp_get_default_posttype_form();
+		} elseif ( $data instanceof \Gutenberg_View_Config_Data && function_exists( '_gutenberg_get_default_posttype_form' ) ) {
+			$form = _gutenberg_get_default_posttype_form();
+		} else {
 			return $data;
 		}
 
-		$form = _wp_get_default_posttype_form();
 		if ( empty( $form['fields'] ) || ! is_array( $form['fields'] ) ) {
 			return $data;
 		}
@@ -350,12 +369,23 @@ class BlockEditor extends BaseController
 	 * Whether the post summary of a post type shows the `modified` field: it is
 	 * registered and still in the form after every plugin changed it.
 	 *
+	 * The form is read the way the editor reads it: from the Gutenberg plugin
+	 * when it is active (its REST endpoint replaces the core one), else from core.
+	 *
 	 * @since 1.9.8
 	 * @param string $post_type Post type.
 	 * @return bool
 	 */
 	private function shows_entity_field( $post_type ) {
-		if ( ! function_exists( 'wp_get_registered_entity_fields' ) || ! function_exists( 'wp_get_entity_view_config' ) ) {
+		if ( function_exists( 'gutenberg_get_entity_view_config' ) ) {
+			$get_config = 'gutenberg_get_entity_view_config';
+		} elseif ( function_exists( 'wp_get_entity_view_config' ) ) {
+			$get_config = 'wp_get_entity_view_config';
+		} else {
+			return false;
+		}
+
+		if ( ! function_exists( 'wp_get_registered_entity_fields' ) ) {
 			return false;
 		}
 
@@ -363,7 +393,7 @@ class BlockEditor extends BaseController
 			return false;
 		}
 
-		$config = wp_get_entity_view_config( 'postType', $post_type );
+		$config = $get_config( 'postType', $post_type );
 
 		return $this->form_has_field( $config['form']['fields'] ?? [], 'modified' );
 	}
